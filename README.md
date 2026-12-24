@@ -364,7 +364,7 @@ Optionally, repeat for `rg-lab02-auvy` if you no longer need `vm-web-01`. **Do n
 
 **Possible improvements**
 
-- Deploy everything with **Bicep** or **Terraform** instead of the portal
+- Deploy everything with **Terraform** instead of the portal
 - Restrict Key Vault and SQL networking with **private endpoints** and VNet integration
 - Use **Microsoft Entra authentication** for SQL so no SQL password is needed at all
 - Add **Azure Monitor alerts** on DTU percentage
