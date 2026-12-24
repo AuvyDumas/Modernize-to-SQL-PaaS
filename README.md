@@ -1,19 +1,12 @@
 # Modernizing to PaaS & Securing Secrets on Azure
 
-Refactoring a self-managed database VM into a fully managed **Azure SQL Database**, storing credentials in **Azure Key Vault**, and giving a web server passwordless access to those credentials with a **Managed Identity**.
+Deploying a fully managed **Azure SQL Database**, storing its credentials in **Azure Key Vault**, and giving a web server secure access to those credentials with a **Managed Identity**, so no password is stored in code.
 
 ---
 
 ## Overview
 
-This project simulates a common real-world migration pattern known as **"lift and modernize"**: replacing infrastructure you manage yourself (IaaS) with a managed service (PaaS) without changing what the application does.
-
-| Before (IaaS) | After (PaaS) |
-|---|---|
-| Database runs on a VM (`vm-db-01`) | Database runs on **Azure SQL Database** (`sqldb-app`) |
-| You patch the OS, configure backups, and manage availability | Microsoft handles patching, backups, and availability |
-| Password would live in code or a config file | Password lives in **Azure Key Vault** |
-| App authenticates with a stored credential | App authenticates with a **Managed Identity** (no stored credential) |
+This project replaces a self-managed database VM with a managed platform service (PaaS) and secures how the web server reaches it. Microsoft handles patching, backups, and availability for the database, the password lives only in **Azure Key Vault**, and the web server authenticates with a **Managed Identity** so no credential is stored in code or on the server.
 
 **Outcomes**
 
@@ -29,10 +22,11 @@ This project simulates a common real-world migration pattern known as **"lift an
 
 ## Skills Demonstrated
 
-- IaaS to PaaS migration and resource decommissioning
+- Deploying and configuring managed PaaS services
+- Decommissioning unused resources to avoid ongoing charges
 - Azure SQL Database provisioning (DTU purchasing model, networking, backup redundancy)
 - Secrets management with Azure Key Vault
-- Passwordless authentication with system-assigned Managed Identities
+- Secure secret access with system-assigned Managed Identities (no stored credential)
 - Azure RBAC and the principle of least privilege
 - Cost-aware configuration decisions
 - Monitoring and observability with Azure Monitor
@@ -41,21 +35,9 @@ This project simulates a common real-world migration pattern known as **"lift an
 
 ## Architecture
 
-### Target Architecture
+![Architecture diagram showing vm-web-01 reading a secret from Azure Key Vault and connecting to Azure SQL Database, with vm-db-01 decommissioned](architecture.svg)
 
-![Target architecture diagram showing vm-web-01 retrieving a secret from Azure Key Vault and connecting to Azure SQL Database](architecture.svg)
-
-The web server (`vm-web-01`) lives in its original resource group. The managed services (Key Vault, SQL Server and Database, and Azure Monitor metrics) live in `rg-lab03-auvy`.
-
-### Component Overview
-
-![Component overview showing vm-web-01 retrieving a secret from Azure Key Vault and connecting to Azure SQL Database](component-overview.svg)
-
-### Authentication Flow
-
-![Sequence diagram of the passwordless flow: Managed Identity requests a token from Entra ID, reads the secret from Key Vault, then connects to Azure SQL Database](auth-flow.svg)
-
-At no point is the password stored in code or on the server.
+The web server (`vm-web-01`) lives in its original resource group. The managed services (Key Vault, SQL Server and Database, and Azure Monitor metrics) live in `rg-lab03-auvy`. The old database VM, `vm-db-01`, was decommissioned and replaced by Azure SQL Database.
 
 ---
 
@@ -64,7 +46,7 @@ At no point is the password stored in code or on the server.
 Complete these before starting.
 
 - [ ] An active **Azure subscription** with access to the [Azure Portal](https://portal.azure.com)
-- [ ] The prior environment deployed: `vm-web-01` and `vm-db-01` in resource group `rg-lab02-auvy`
+- [ ] A web server VM, `vm-web-01`, and a database VM, `vm-db-01`, deployed in resource group `rg-lab02-auvy`
 - [ ] `vm-web-01` is in the **Running** state
 
 **Verify the prior environment**
@@ -82,8 +64,8 @@ Complete these before starting.
 | Resource group | `rg-lab03-auvy` | |
 | SQL Server | `sql-server-auvy` | Globally unique, lowercase |
 | SQL Database | `sqldb-app` | Use this exact name |
-| Key Vault | `kv-lab03-auvy` | Globally unique |
-| Region | East US (preferred) | Use the closest available US region if unavailable |
+| Key Vault | `kv-lab03-auvy1` | Globally unique |
+| Region | Central US | Keep all resources in the same region |
 
 ---
 
@@ -91,7 +73,7 @@ Complete these before starting.
 
 ### Phase 1: Decommission the Old Database VM
 
-In a real migration you would move the data first, verify, and then shut down the old server. This project covers the final decommission step.
+In a real migration you would move the data first, verify, and then shut down the old server. This project covers the final decommission step. Delete the resources instead of stopping them, because a stopped VM still incurs charges for its managed disk and reserved IP.
 
 1. In the Azure Portal, open **Resource groups** > `rg-lab02-auvy`.
 2. Locate the three resources tied to `vm-db-01`:
@@ -104,6 +86,10 @@ In a real migration you would move the data first, verify, and then shut down th
 **Critical:** Do **not** delete the resource group or `vm-web-01`. If unsure which disk or NIC belongs to the DB VM, open each resource and check the **Overview** tab for the associated VM name.
 
 **Verify:** Refresh the resource group. `vm-db-01`, its disk, and its NIC are gone. `vm-web-01` and its resources remain.
+
+![Resource group rg-lab02-auvy after decommissioning, with vm-db-01 removed and vm-web-01 still present](screenshots/01-vm-db-decommissioned.png)
+
+*The `rg-lab02-auvy` resource group after decommissioning: `vm-db-01`, its disk, and its NIC are gone, and `vm-web-01` remains.*
 
 ---
 
@@ -121,7 +107,7 @@ In a real migration you would move the data first, verify, and then shut down th
 
 7. **Server:** click **Create new** and configure the panel:
    - **Server name:** `sql-server-auvy`
-   - **Location:** (US) East US (or the closest available US region; keep all resources in the same region)
+   - **Location:** (US) Central US (or the closest available US region; keep all resources in the same region)
    - **Authentication method:** **Use SQL authentication**
      - *Not* Entra-only, *not* "Use both" (unnecessary complexity for this project)
    - **Server admin login:** `sqladmin`
@@ -165,6 +151,10 @@ In a real migration you would move the data first, verify, and then shut down th
 
 **Verify:** Click **Go to resource**. The Overview shows database `sqldb-app` with status **Online**.
 
+![sqldb-app Overview showing status Online and the Basic pricing tier](screenshots/02-sql-database-online.png)
+
+*Database `sqldb-app` is online on the Basic pricing tier in `rg-lab03-auvy`.*
+
 ---
 
 ### Phase 3: Deploy Azure Key Vault
@@ -174,8 +164,8 @@ In a real migration you would move the data first, verify, and then shut down th
 #### Basics tab
 
 2. **Subscription:** default. **Resource group:** `rg-lab03-auvy`.
-3. **Key vault name:** `kv-lab03-auvy`.
-4. **Region:** (US) East US (the portal may default to another region, so change it).
+3. **Key vault name:** `kv-lab03-auvy1`.
+4. **Region:** (US) Central US (the portal may default to another region, so change it).
 5. **Pricing tier:** **Standard** (Premium only adds HSM-backed keys).
 6. **Recovery options:**
 
@@ -197,9 +187,13 @@ In a real migration you would move the data first, verify, and then shut down th
 
 #### Review + create
 
-10. Confirm resource group, name, region (East US), and Standard tier, then click **Create**.
+10. Confirm resource group, name, region (Central US), and Standard tier, then click **Create**.
 
-**Verify:** Click **Go to resource**. The Overview displays the Vault URI, for example `https://kv-lab03-auvy.vault.azure.net/`.
+**Verify:** Click **Go to resource**. The Overview displays the Vault URI, for example `https://kv-lab03-auvy1.vault.azure.net/`.
+
+![Key Vault Overview showing the vault name and Vault URI](screenshots/03-key-vault-overview.png)
+
+*Key Vault `kv-lab03-auvy1` on the Standard tier.*
 
 #### Grant yourself access (required before Phase 4)
 
@@ -232,6 +226,10 @@ With RBAC, nobody has data-plane access by default, not even the vault creator. 
 
 **Verify:** `SqlAdminPassword` appears with status **Enabled**. Opening the current version shows metadata but never the value, which Key Vault intentionally hides after storage.
 
+![Key Vault Secrets page showing SqlAdminPassword with status Enabled](screenshots/04-secret-stored.png)
+
+*The `SqlAdminPassword` secret is stored in Key Vault and Enabled. The value itself is never shown.*
+
 ---
 
 ### Phase 5: Enable Managed Identity & Grant Key Vault Access
@@ -247,9 +245,13 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 
 **Verify:** An **Object (principal) ID** is displayed. Copy it for reference.
 
+![vm-web-01 Identity page with the system-assigned managed identity status set to On and an Object ID](screenshots/05-managed-identity-on.png)
+
+*The system-assigned Managed Identity is On for `vm-web-01`.*
+
 #### Part B: Grant the identity read access to secrets
 
-1. Open the Key Vault `kv-lab03-auvy` > **Access control (IAM)**.
+1. Open the Key Vault `kv-lab03-auvy1` > **Access control (IAM)**.
 2. Click **+ Add** > **Add role assignment**.
 3. **Role** tab: search for and select **Key Vault Secrets User** > **Next**.
 4. **Members** tab:
@@ -261,13 +263,17 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
    | Field | Expected value |
    |---|---|
    | Role | Key Vault Secrets User |
-   | Scope | Path contains `kv-lab03-auvy` |
+   | Scope | Path contains `kv-lab03-auvy1` |
    | Member name | `vm-web-01` |
    | Member type | Virtual machine |
 
 6. Click **Review + assign** twice.
 
 **Verify:** On **Access control (IAM)** > **Role assignments**, `vm-web-01` is listed with the role **Key Vault Secrets User** and type **VirtualMachines**.
+
+![Key Vault role assignments showing Key Vault Administrator for the user account and Key Vault Secrets User for the vm-web-01 managed identity](screenshots/06-key-vault-role-assignments.png)
+
+*Role assignments on the Key Vault: Key Vault Administrator for my account (setup) and Key Vault Secrets User for the `vm-web-01` managed identity (read only).*
 
 ---
 
@@ -283,6 +289,10 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 
 **Verify:** A chart renders with a visible line and no errors, confirming the database is live, reachable, and observable.
 
+![Azure Monitor metrics chart showing DTU percentage for sqldb-app](screenshots/07-azure-monitor-metrics.png)
+
+*DTU percentage for `sqldb-app` in Azure Monitor, confirming the database is live and low-utilization.*
+
 ---
 
 ## Validation Checklist
@@ -290,7 +300,7 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 - [ ] `vm-db-01`, its OS disk, and its NIC are deleted from `rg-lab02-auvy`
 - [ ] `vm-web-01` is still running in `rg-lab02-auvy`
 - [ ] Azure SQL Database `sqldb-app` is deployed on the **Basic** tier in `rg-lab03-auvy`
-- [ ] Key Vault `kv-lab03-auvy` is deployed in `rg-lab03-auvy`
+- [ ] Key Vault `kv-lab03-auvy1` is deployed in `rg-lab03-auvy`
 - [ ] Secret `SqlAdminPassword` exists and is **Enabled**
 - [ ] System-assigned Managed Identity is enabled on `vm-web-01` (Object ID present)
 - [ ] `vm-web-01` holds the **Key Vault Secrets User** role on the Key Vault (RBAC)
@@ -316,7 +326,6 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 | Term | Definition |
 |---|---|
 | **PaaS** | Platform as a Service: the provider manages the underlying infrastructure |
-| **IaaS** | Infrastructure as a Service: you manage the VM and everything on it |
 | **Azure SQL Database** | Fully managed relational database service based on SQL Server |
 | **Azure Key Vault** | Secure store for secrets, keys, and certificates |
 | **Secret** | A sensitive value (password, API key) stored in Key Vault |
@@ -347,10 +356,11 @@ Optionally, repeat for `rg-lab02-auvy` if you no longer need `vm-web-01`. **Do n
 
 **Lessons learned**
 
-- Wizard defaults can be expensive. The *Production* workload environment and the free-offer banner both change which tiers are available and can cost hundreds per month if missed.
+- Portal defaults aren't always the right choice. The *Production* workload environment and the free-offer banner both change which tiers are available and can cost hundreds per month if missed.
 - RBAC means no implicit access. Even the person who creates a Key Vault must assign themselves a role before reading or writing secrets.
 - Separate duties by role. An administrator role for setup and a read-only role for the workload is a simple, real-world least-privilege pattern.
 - Delete, don't stop. Stopped VMs still bill for disks and IPs.
+- Read every field in the creation form. Some defaults, like connectivity set to *No access*, would have blocked the web server entirely.
 
 **Possible improvements**
 
