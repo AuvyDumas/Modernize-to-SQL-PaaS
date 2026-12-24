@@ -87,7 +87,7 @@ In a real migration you would move the data first, verify, and then shut down th
 
 **Verify:** Refresh the resource group. `vm-db-01`, its disk, and its NIC are gone. `vm-web-01` and its resources remain.
 
-![Resource group rg-lab02-auvy after decommissioning, with vm-db-01 removed and vm-web-01 still present](screenshots/01-vm-db-decommissioned.png)
+![Resource group rg-lab02-auvy after decommissioning, with vm-db-01 removed and vm-web-01 still present](01-vm-db-decommissioned.png)
 
 *The `rg-lab02-auvy` resource group after decommissioning: `vm-db-01`, its disk, and its NIC are gone, and `vm-web-01` remains.*
 
@@ -151,7 +151,7 @@ In a real migration you would move the data first, verify, and then shut down th
 
 **Verify:** Click **Go to resource**. The Overview shows database `sqldb-app` with status **Online**.
 
-![sqldb-app Overview showing status Online and the Basic pricing tier](screenshots/02-sql-database-online.png)
+![sqldb-app Overview showing status Online and the Basic pricing tier](02-sql-database-online.png)
 
 *Database `sqldb-app` is online on the Basic pricing tier in `rg-lab03-auvy`.*
 
@@ -191,7 +191,7 @@ In a real migration you would move the data first, verify, and then shut down th
 
 **Verify:** Click **Go to resource**. The Overview displays the Vault URI, for example `https://kv-lab03-auvy1.vault.azure.net/`.
 
-![Key Vault Overview showing the vault name and Vault URI](screenshots/03-key-vault-overview.png)
+![Key Vault Overview showing the vault name and Vault URI](03-key-vault-overview.png)
 
 *Key Vault `kv-lab03-auvy1` on the Standard tier.*
 
@@ -226,7 +226,7 @@ With RBAC, nobody has data-plane access by default, not even the vault creator. 
 
 **Verify:** `SqlAdminPassword` appears with status **Enabled**. Opening the current version shows metadata but never the value, which Key Vault intentionally hides after storage.
 
-![Key Vault Secrets page showing SqlAdminPassword with status Enabled](screenshots/04-secret-stored.png)
+![Key Vault Secrets page showing SqlAdminPassword with status Enabled](04-secret-stored.png)
 
 *The `SqlAdminPassword` secret is stored in Key Vault and Enabled. The value itself is never shown.*
 
@@ -245,7 +245,7 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 
 **Verify:** An **Object (principal) ID** is displayed. Copy it for reference.
 
-![vm-web-01 Identity page with the system-assigned managed identity status set to On and an Object ID](screenshots/05-managed-identity-on.png)
+![vm-web-01 Identity page with the system-assigned managed identity status set to On and an Object ID](05-managed-identity-on.png)
 
 *The system-assigned Managed Identity is On for `vm-web-01`.*
 
@@ -271,7 +271,7 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 
 **Verify:** On **Access control (IAM)** > **Role assignments**, `vm-web-01` is listed with the role **Key Vault Secrets User** and type **VirtualMachines**.
 
-![Key Vault role assignments showing Key Vault Administrator for the user account and Key Vault Secrets User for the vm-web-01 managed identity](screenshots/06-key-vault-role-assignments.png)
+![Key Vault role assignments showing Key Vault Administrator for the user account and Key Vault Secrets User for the vm-web-01 managed identity](06-key-vault-role-assignments.png)
 
 *Role assignments on the Key Vault: Key Vault Administrator for my account (setup) and Key Vault Secrets User for the `vm-web-01` managed identity (read only).*
 
@@ -289,7 +289,7 @@ A **Managed Identity** lets a resource prove who it is to other Azure services w
 
 **Verify:** A chart renders with a visible line and no errors, confirming the database is live, reachable, and observable.
 
-![Azure Monitor metrics chart showing DTU percentage for sqldb-app](screenshots/07-azure-monitor-metrics.png)
+![Azure Monitor metrics chart showing DTU percentage for sqldb-app](07-azure-monitor-metrics.png)
 
 *DTU percentage for `sqldb-app` in Azure Monitor, confirming the database is live and low-utilization.*
 
